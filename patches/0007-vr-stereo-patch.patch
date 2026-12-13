@@ -1,32 +1,48 @@
+diff --git a/common/ref_params.h b/common/ref_params.h
+index 3537ce2..904d14b 100644
+--- a/common/ref_params.h
++++ b/common/ref_params.h
+@@ -102,6 +102,7 @@ typedef struct ref_viewpass_s
+ 	int		viewentity;	// entitynum (P2: Savior uses this)
+ 	float		fov_x, fov_y;	// vertical & horizontal FOV
+ 	int		flags;		// if !=0 nothing is drawn by the engine except clientDraw functions
++	float		frustum_shift;	// off-axis stereo: horizontal frustum shift as a fraction of the half-width
+ } ref_viewpass_t;
+ 
+ #endif//REF_PARAMS_H
 diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
-index 86a19cf..da58ce3 100644
+index 86a19cf..f3e8209 100644
 --- a/engine/client/cl_main.c
 +++ b/engine/client/cl_main.c
-@@ -44,6 +44,10 @@ CVAR_DEFINE_AUTO( cl_logomaxdim, "96", FCVAR_ARCHIVE, "maximum decal dimension"
+@@ -44,6 +44,12 @@ CVAR_DEFINE_AUTO( cl_logomaxdim, "96", FCVAR_ARCHIVE, "maximum decal dimension"
  static CVAR_DEFINE_AUTO( cl_test_bandwidth, "1", FCVAR_ARCHIVE, "test network bandwith before connection" );
  static CVAR_DEFINE_AUTO( cl_require_challenge_echo, "-1", FCVAR_ARCHIVE, "reject connect packets that don't echo challenge, protects against spoofed servers but breaks connection to old servers (-1 = engine default)" );
  
 +// VR stereo mode
 +CVAR_DEFINE_AUTO( vr_stereo, "0", FCVAR_ARCHIVE, "enable stereo rendering (split screen for left/right eye)" );
 +CVAR_DEFINE_AUTO( vr_ipd, "62", FCVAR_ARCHIVE, "interpupillary distance in mm (range 1-70, default 62)" );
++CVAR_DEFINE_AUTO( vr_convergence, "64", FCVAR_ARCHIVE, "stereo convergence distance in world units (off-axis frustum shift)" );
++CVAR_DEFINE_AUTO( vr_fov_scale, "1.0", FCVAR_ARCHIVE, "per-eye FOV multiplier for stereo mode" );
 +
  CVAR_DEFINE( cl_draw_particles, "r_drawparticles", "1", FCVAR_CHEAT, "render particles" );
  CVAR_DEFINE( cl_draw_tracers, "r_drawtracers", "1", FCVAR_CHEAT, "render tracers" );
  CVAR_DEFINE( cl_draw_beams, "r_drawbeams", "1", FCVAR_CHEAT, "render beams" );
-@@ -3831,6 +3835,8 @@ static void CL_InitLocal( void )
+@@ -3831,6 +3837,10 @@ static void CL_InitLocal( void )
  	Cvar_RegisterVariable( &cl_logomaxdim );
  	Cvar_RegisterVariable( &cl_test_bandwidth );
  	Cvar_RegisterVariable( &cl_require_challenge_echo );
 +	Cvar_RegisterVariable( &vr_stereo );
 +	Cvar_RegisterVariable( &vr_ipd );
++	Cvar_RegisterVariable( &vr_convergence );
++	Cvar_RegisterVariable( &vr_fov_scale );
  
  	Voice_RegisterCvars();
  	VGui_RegisterCvars();
 diff --git a/engine/client/cl_view.c b/engine/client/cl_view.c
-index 0f6bb95..13f3fad 100644
+index 0f6bb95..32b4ea9 100644
 --- a/engine/client/cl_view.c
 +++ b/engine/client/cl_view.c
-@@ -380,6 +380,49 @@ static void V_ApplyRefUnderwater( ref_viewpass_t *rvp )
+@@ -380,6 +380,54 @@ static void V_ApplyRefUnderwater( ref_viewpass_t *rvp )
  
  }
  
@@ -47,9 +63,12 @@ index 0f6bb95..13f3fad 100644
 +	int sh = src->viewport[3];
 +	int half_w = sw / 2;
 +	float aspect = (float)half_w / (float)sh;
-+	float fov_x = RAD2DEG( 2.0f * atan( tan( DEG2RAD( src->fov_y ) * 0.5f ) * aspect ));
++	float fov_y = src->fov_y * vr_fov_scale.value;
++	float fov_x = RAD2DEG( 2.0f * atan( tan( DEG2RAD( fov_y ) * 0.5f ) * aspect ));
 +	// vr_ipd is in millimetres; the engine is in Quake units (1 unit = 1 inch)
 +	float half_ipd = ( vr_ipd.value / 25.4f ) * 0.5f;
++	// off-axis frustum shift as a fraction of the half-frustum width
++	float shift = half_ipd / Q_max( 1.0f, vr_convergence.value * tan( DEG2RAD( fov_x ) * 0.5f ));
 +	vec3_t right;
 +
 +	AngleVectors( src->viewangles, NULL, right, NULL );
@@ -62,7 +81,9 @@ index 0f6bb95..13f3fad 100644
 +		VectorMA( src->vieworigin, eye ? half_ipd : -half_ipd, right, eye_view.vieworigin );
 +
 +		eye_view.fov_x = fov_x;
-+		eye_view.fov_y = src->fov_y;
++		eye_view.fov_y = fov_y;
++		// left eye frustum shifts right, right eye shifts left (off-axis)
++		eye_view.frustum_shift = eye ? -shift : shift;
 +		eye_view.viewport[0] = eye ? half_w : 0;
 +		eye_view.viewport[1] = src->viewport[1];
 +		eye_view.viewport[2] = half_w;
@@ -76,7 +97,7 @@ index 0f6bb95..13f3fad 100644
  /*
  ==================
  V_RenderView
-@@ -422,8 +465,13 @@ void V_RenderView( void )
+@@ -422,8 +470,13 @@ void V_RenderView( void )
  			ref.dllFuncs.R_ClearScreen();
  		}
  
@@ -92,7 +113,7 @@ index 0f6bb95..13f3fad 100644
  		viewnum++;
  
  	} while( rp.nextView );
-@@ -524,6 +572,41 @@ static void R_ShowTree( void )
+@@ -524,6 +577,41 @@ static void R_ShowTree( void )
  	Con_NPrintf( 0, "max recursion %d\n", world.max_recursion );
  }
  
@@ -134,7 +155,7 @@ index 0f6bb95..13f3fad 100644
  /*
  ==================
  V_PostRender
-@@ -540,7 +623,10 @@ void V_PostRender( void )
+@@ -540,7 +628,10 @@ void V_PostRender( void )
  	if( cls.state == ca_active && cls.signon == SIGNONS && cls.scrshot_action != scrshot_mapshot )
  	{
  		SCR_TileClear();
@@ -147,15 +168,36 @@ index 0f6bb95..13f3fad 100644
  	}
  
 diff --git a/engine/client/client.h b/engine/client/client.h
-index ad21505..df4acdb 100644
+index ad21505..56a0f82 100644
 --- a/engine/client/client.h
 +++ b/engine/client/client.h
-@@ -755,6 +755,8 @@ extern convar_t	m_ignore;
+@@ -755,6 +755,10 @@ extern convar_t	m_ignore;
  extern convar_t	r_showtree;
  extern convar_t	ui_renderworld;
  extern convar_t cl_fixmodelinterpolationartifacts;
 +extern convar_t vr_stereo;
 +extern convar_t vr_ipd;
++extern convar_t vr_convergence;
++extern convar_t vr_fov_scale;
  
  //=============================================================================
  
+diff --git a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
+index 37845a2..fe9e849 100644
+--- a/ref/gl/gl_rmain.c
++++ b/ref/gl/gl_rmain.c
+@@ -404,6 +404,14 @@ static void R_SetupProjectionMatrix( matrix4x4 m )
+ 	GLfloat xMax = zNear * tan( RI.rvp.fov_x * M_PI_F / 360.0f );
+ 	GLfloat xMin = -xMax;
+ 
++	// off-axis stereo: shift the frustum without rotating the camera
++	if( RI.rvp.frustum_shift != 0.0f )
++	{
++		GLfloat shift = RI.rvp.frustum_shift * xMax;
++		xMin += shift;
++		xMax += shift;
++	}
++
+ 	if( tr.rotation & 1 )
+ 	{
+ 		Matrix4x4_CreateProjection( m, yMax, yMin, xMax, xMin, zNear, zFar );

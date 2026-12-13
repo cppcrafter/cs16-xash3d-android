@@ -159,6 +159,19 @@ jobs:
         working-directory: src/android
         run: ./gradlew --no-daemon -Dorg.gradle.jvmargs=-Xmx4g assembleRelease
 
+      - name: Dump native configure logs
+        if: failure()
+        run: |
+          set +e
+          for f in $(find src/android/app/build/intermediates/cxx -type f -name '*.txt' 2>/dev/null); do
+            echo "===== $f"
+            tail -n 300 "$f"
+          done
+          for f in $(find src/android/app/.cxx -name 'config.log' 2>/dev/null); do
+            echo "===== $f"
+            tail -n 250 "$f"
+          done
+
       - name: Sign Xash3D FWGS
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}

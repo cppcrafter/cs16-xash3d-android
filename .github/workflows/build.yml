@@ -32,14 +32,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
 
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
 
       - name: Free disk space
         run: |
@@ -97,7 +97,7 @@ jobs:
             "$RUNNER_TEMP/client-aligned.apk"
           "$BT/apksigner" verify --verbose "dist/CS16Client-1.35-arm64.apk"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: client-apk
           path: dist/*.apk
@@ -108,14 +108,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
 
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
 
       - name: Free disk space
         run: |
@@ -179,7 +179,7 @@ jobs:
             "$RUNNER_TEMP/engine-aligned.apk"
           "$BT/apksigner" verify --verbose "dist/Xash3D-FWGS-0.21-arm64.apk"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: engine-apk
           path: dist/*.apk
@@ -191,12 +191,12 @@ jobs:
     needs: [ client, engine ]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'continuous' }}
           name: ${{ github.ref_type == 'tag' && github.ref_name || 'Continuous arm64 build' }}

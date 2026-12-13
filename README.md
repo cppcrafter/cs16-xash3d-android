@@ -40,10 +40,6 @@
 * [`patches/0002-mainui-show-newgame.patch`](patches/0002-mainui-show-newgame.patch) —
   показывает **New Game** (локальная игра с ботами) в меню движка. CS 1.6
   помечена в `liblist.gam` как multiplayer-only, из-за чего пункт скрывался.
-* [`patches/0005-gamepad-mapping.patch`](patches/0005-gamepad-mapping.patch) —
-  привязка L1 (прицол влево) и R1 (стрелка) к gamepad-кнопкам.
-* [`patches/0006-hide-buttons.patch`](patches/0006-hide-buttons.patch) —
-  пункт меню «Toggle buttons» (клавиша `t`) скрывает/показывает все сенсорные кнопки.
 * [`patches/0007-vr-stereo-patch.patch`](patches/0007-vr-stereo-patch.patch) —
   включение минимального стерео-режима (`vr_stereo`, `vr_ipd`, `vr_eye_offset`).
 

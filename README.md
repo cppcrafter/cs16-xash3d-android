@@ -4,8 +4,7 @@
 [**Releases**](../../releases):
 
 * `Xash3D-FWGS-0.21-arm64.apk` — движок Xash3D FWGS (ставить первым);
-* `CS16Client-1.35-arm64.apk` — клиент Counter-Strike 1.6;
-* `CSVR-1.0.7-arm64.apk` — VR-порт на OpenXR для Quest/Pico (не для телефона).
+* `CS16Client-1.35-arm64.apk` — клиент Counter-Strike 1.6.
 
 [![Android arm64 build](https://github.com/cppcrafter/cs16-xash3d-android/actions/workflows/build.yml/badge.svg)](https://github.com/cppcrafter/cs16-xash3d-android/actions/workflows/build.yml)
 
@@ -18,14 +17,12 @@
 |---|---|---|
 | CS16Client | [FWGS/cs16-client](https://github.com/FWGS/cs16-client) | `78601ea8` |
 | Xash3D FWGS | [FWGS/xash3d-fwgs](https://github.com/FWGS/xash3d-fwgs) | `f31b8c3b` |
-| CSVR (VR) | [Team-Beef-Studios/CSVR](https://github.com/Team-Beef-Studios/CSVR) | `e34cd2e9` |
 
 Сборка идёт в параллельных джобах, поэтому не упирается в место на диске:
 
 * **client** — JDK 21, Android SDK 36, NDK 28.2, Gradle-сборка клиента;
 * **engine** — JDK 21, Android SDK 35/36, NDK 29, Waf/CMake-сборка движка
   (SDL2, hlsdk-portable, mainui, nanogl, gl4es);
-* **vr** — JDK 21, Android SDK 34, NDK 27.2, сборка OpenXR-порта CSVR;
 * **release** — забирает артефакты и публикует релиз.
 
 ## Патчи
@@ -43,11 +40,10 @@
 * [`patches/0002-mainui-show-newgame.patch`](patches/0002-mainui-show-newgame.patch) —
   показывает **New Game** (локальная игра с ботами) в меню движка. CS 1.6
   помечена в `liblist.gam` как multiplayer-only, из-за чего пункт скрывался.
-* [`patches/0002-csvr-mainui-newgame.patch`](patches/0002-csvr-mainui-newgame.patch) —
-  то же для меню CSVR.
-* [`patches/0003-csvr-16k-gradle.patch`](patches/0003-csvr-16k-gradle.patch) и
-  [`patches/0004-csvr-16k-engine.patch`](patches/0004-csvr-16k-engine.patch) —
-  выравнивание нативных библиотек CSVR под 16 КБ страницы (CMake и Waf).
+* [`patches/0005-gamepad-mapping.patch`](patches/0005-gamepad-mapping.patch) —
+  привязка L1 (прицол влево) и R1 (стрелка) к gamepad-кнопкам.
+* [`patches/0006-hide-buttons.patch`](patches/0006-hide-buttons.patch) —
+  пункт меню «Toggle buttons» (клавиша `t`) скрывает/показывает все сенсорные кнопки.
 * [`patches/0007-vr-stereo-patch.patch`](patches/0007-vr-stereo-patch.patch) —
   включение минимального стерео-режима (`vr_stereo`, `vr_ipd`, `vr_eye_offset`).
 
@@ -57,8 +53,7 @@
 без этого конфигурация движка падает.
 
 Совместимость с новыми телефонами обеспечивается актуальными NDK
-(16 КБ страницы памяти), `targetSdk 35/36` и сборкой под arm64. VR-сборка
-использует NDK 27.2 и тоже выровнена под 16 КБ страницы.
+(16 КБ страницы памяти), `targetSdk 35/36` и сборкой под arm64.
 
 ## Гироскоп
 
@@ -81,35 +76,22 @@
 
 Если гироскоп мешает — `gyro_enable 0` в консоли или кнопкой на экране.
 
-## Стерео-режим (без CSVR)
+## Стерео-режим
 
 В движке добавлен минимальный стерео-режим (фиксированное разделение
 экрана на левый/правый глаз, без headtracking). Включить в консоли:
 
 ```
-vr_stereo 1      # включить разделение на два голые
+vr_stereo 1      # включить разделение на два глаза
 vr_ipd 0.06      # интерпупиллярное расстояние (по умолчанию ~63mm)
 vr_eye_offset 0. # тонкая настройка смешка
 ```
-
-После пересборки APK этот режим заработает. Для полного VR с
-OpenXR/трекингом используйте отдельный `CSVR-1.0.7-arm64.apk`.
 
 ## Синглплеер
 
 В главном меню появился пункт **New Game**: это локальный listen-сервер,
 интернет не нужен. В APK клиента уже входят ReGameDLL и боты YaPB, поэтому
 локальная игра идёт с ботами. Выбираете карту — начинаете матч.
-
-## VR (CSVR)
-
-`CSVR-1.0.7-arm64.apk` — это [CSVR](https://github.com/Team-Beef-Studios/CSVR),
-полноценный VR-порт CS 1.6 на OpenXR: стерео-рендер, 6DoF-трекинг головы,
-контроллеры, хватание оружия. Ставится на Quest 2/3/Pro и Pico; на обычном
-телефоне без OpenXR-рантайма приложение не запустится — для телефона
-используйте пару Xash3D FWGS + CS16Client выше. Собственные библиотеки CSVR
-(движок, клиент, меню, сервер) выровнены под 16 КБ страницы; предсобранный
-OpenXR loader взят из апстрима как есть.
 
 ## Установка
 
@@ -140,6 +122,6 @@ Actions → **Android arm64 build** → **Run workflow**. На push в `main`
 
 ## Лицензии
 
-Скрипты и патчи этого репозитория — MIT. CS16Client, Xash3D FWGS и CSVR
+Скрипты и патчи этого репозитория — MIT. CS16Client, Xash3D FWGS
 распространяются под их собственными лицензиями (GPL и др.), смотрите апстримы.
 Counter-Strike 1.6 и её файлы — собственность Valve.

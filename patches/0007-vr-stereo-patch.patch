@@ -23,20 +23,21 @@ index 86a19cf..da58ce3 100644
  	Voice_RegisterCvars();
  	VGui_RegisterCvars();
 diff --git a/engine/client/cl_view.c b/engine/client/cl_view.c
-index 0f6bb95..259ca17 100644
+index 0f6bb95..5a08104 100644
 --- a/engine/client/cl_view.c
 +++ b/engine/client/cl_view.c
-@@ -428,6 +428,54 @@ void V_RenderView( void )
+@@ -428,6 +428,55 @@ void V_RenderView( void )
  
  	} while( rp.nextView );
  
 +	// Render stereo eye if enabled
 +	if( vr_stereo.value && viewnum > 0 )
 +	{
-+		float ipd = vr_ipd.value;
-+		float half_ipd = ipd / 2.0;
++		float ipd = vr_ipd.value; // mm
++		float half_ipd = ipd / 2.0f;
 +		int screen_width = rvp.viewport[2]; // from last viewpass
 +		int screen_height = rvp.viewport[3];
++		int half_w = screen_width / 2;
 +
 +		// Render right eye (offset to the right)
 +		ref_params_t rp_right = rp;
@@ -50,9 +51,9 @@ index 0f6bb95..259ca17 100644
 +		rvp_right.viewangles[ROLL] = rvp.viewangles[ROLL];
 +		rvp_right.fov_x = rvp.fov_x;
 +		rvp_right.fov_y = rvp.fov_y;
-+		rvp_right.viewport[0] = screen_width / 2; // Start from middle-right
++		rvp_right.viewport[0] = half_w; // Start from middle-right
 +		rvp_right.viewport[1] = rvp.viewport[1];
-+		rvp_right.viewport[2] = screen_width / 2 - 1;
++		rvp_right.viewport[2] = screen_width - half_w;
 +		rvp_right.viewport[3] = screen_height;
 +
 +		GL_RenderFrame( &rvp_right );
@@ -69,9 +70,9 @@ index 0f6bb95..259ca17 100644
 +		rvp_left.viewangles[ROLL] = rvp.viewangles[ROLL];
 +		rvp_left.fov_x = rvp.fov_x;
 +		rvp_left.fov_y = rvp.fov_y;
-+		rvp_left.viewport[0] = 1; // Start from left
++		rvp_left.viewport[0] = 0; // Start from left
 +		rvp_left.viewport[1] = rvp.viewport[1];
-+		rvp_left.viewport[2] = screen_width / 2 - 1;
++		rvp_left.viewport[2] = half_w;
 +		rvp_left.viewport[3] = screen_height;
 +
 +		GL_RenderFrame( &rvp_left );

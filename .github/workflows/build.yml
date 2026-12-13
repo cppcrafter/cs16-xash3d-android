@@ -30,6 +30,9 @@ env:
   SDL_COMMIT: 98d1f3a45aae568ccd6ed5fec179330f47d4d356
   HLSDK_REPO: https://github.com/FWGS/hlsdk-portable.git
   HLSDK_COMMIT: 7ec223cfd29e0c20d8e52927dcc3d0c27d9ca7ac
+  # Team Beef's OpenXR VR fork of CS16Client (VR renderer, 6DoF, controllers).
+  CSVR_REPO: https://github.com/Team-Beef-Studios/CSVR.git
+  CSVR_COMMIT: e34cd2e91f03f841c2193d9ff1da35dd032c1417
   BUILD_TOOLS: "36.0.0"
 
 jobs:
@@ -77,6 +80,8 @@ jobs:
           git checkout "$CS16_COMMIT"
           git submodule update --init --recursive
           git apply "$GITHUB_WORKSPACE/patches/0001-cs16-client-arm64-only.patch"
+          git apply "$GITHUB_WORKSPACE/patches/0002-cs16-gyro-button.patch"
+          cp "$GITHUB_WORKSPACE/overlay/touch/gfx/gyro.png" 3rdparty/cs16client-extras/touch/gfx/gyro.png
           echo "sdk.dir=$ANDROID_SDK_ROOT" > android/local.properties
 
       - name: Build CS16Client
@@ -164,6 +169,8 @@ jobs:
           git -C 3rdparty/hlsdk-portable checkout "$HLSDK_COMMIT"
           git -C 3rdparty/hlsdk-portable submodule update --init --recursive
           git apply "$GITHUB_WORKSPACE/patches/0001-xash3d-arm64-only.patch"
+          git apply "$GITHUB_WORKSPACE/patches/0002-xash3d-gyro-default-on.patch"
+          git -C 3rdparty/mainui apply "$GITHUB_WORKSPACE/patches/0002-mainui-show-newgame.patch"
           echo "sdk.dir=$ANDROID_SDK_ROOT" > android/local.properties
 
       - name: Build Xash3D FWGS
@@ -213,10 +220,92 @@ jobs:
           path: dist/*.apk
           if-no-files-found: error
 
+  vr:
+    name: CSVR VR (arm64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: android-actions/setup-android@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf "$ANDROID_SDK_ROOT/ndk" "$ANDROID_SDK_ROOT/system-images" "$HOME/.android/avd" \
+                      /usr/share/dotnet /opt/ghc
+          df -h /
+
+      - name: Install SDK / NDK 27
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;${BUILD_TOOLS}" \
+            "ndk;27.2.12479018" \
+            "cmake;3.22.1"
+
+      - name: Restore signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_BASE64"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+
+      - name: Clone CSVR and enable singleplayer
+        run: |
+          git clone "$CSVR_REPO" src
+          cd src
+          git checkout "$CSVR_COMMIT"
+          git submodule update --init --recursive
+          git -C 3rdparty/xash3d-fwgs/3rdparty/mainui apply \
+            "$GITHUB_WORKSPACE/patches/0002-csvr-mainui-newgame.patch"
+          # Bot waypoint graphs. Missing ones are not fatal, bots just fall
+          # back to random roaming on those maps.
+          bash scripts/yapb_graph_dl.sh || true
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > android/local.properties
+
+      - name: Build CSVR
+        working-directory: src/android
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/27.2.12479018"
+          ./gradlew --no-daemon -Dorg.gradle.jvmargs=-Xmx4g assembleRelease
+
+      - name: Sign CSVR
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_SDK_ROOT/build-tools/${BUILD_TOOLS}"
+          IN="src/android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          mkdir -p dist
+          "$BT/zipalign" -P 16 -f 4 "$IN" "$RUNNER_TEMP/vr-aligned.apk"
+          "$BT/apksigner" sign \
+            --ks "$RUNNER_TEMP/release.jks" \
+            --ks-pass "env:KEYSTORE_PASSWORD" \
+            --key-pass "env:KEY_PASSWORD" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --out "dist/CSVR-1.0.7-arm64.apk" \
+            "$RUNNER_TEMP/vr-aligned.apk"
+          "$BT/apksigner" verify --verbose "dist/CSVR-1.0.7-arm64.apk"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vr-apk
+          path: dist/*.apk
+          if-no-files-found: error
+
   release:
     name: Publish release
     if: github.event_name != 'pull_request'
-    needs: [ client, engine ]
+    needs: [ client, engine, vr ]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8
@@ -235,14 +324,26 @@ jobs:
 
             * `Xash3D-FWGS-0.21-arm64.apk` — движок Xash3D FWGS (ставить первым)
             * `CS16Client-1.35-arm64.apk` — клиент Counter-Strike 1.6
+            * `CSVR-1.0.7-arm64.apk` — полноценный VR-порт (OpenXR: Quest 2/3/Pro, Pico)
 
-            ### Установка
+            ### Обычный телефон (гироскоп + синглплеер)
             1. Установите APK движка.
             2. Установите APK клиента.
             3. Создайте папку `xash` во внутренней памяти и скопируйте туда
                `valve` и `cstrike` из лицензионной Counter-Strike 1.6 (Steam).
             4. Запустите CS16Client и выберите папку `xash`.
                На Android 11+ разрешите доступ ко всем файлам.
+            5. В главном меню появился пункт **New Game** — это локальная игра
+               с ботами, интернет не нужен.
+
+            Гироскоп включён по умолчанию (`gyro_enable 1`), на экране есть
+            кнопка с иконкой гироскопа. Чувствительность:
+            `gyro_yaw`, `gyro_pitch`, `gyro_roll` (консоль, значения 1.0 = 1:1).
+
+            ### VR-шлем
+            `CSVR-1.0.7-arm64.apk` — отдельное VR-приложение на OpenXR. Ставится
+            на Quest/Pico, обычный телефон его не запустит (нет OpenXR-рантайма).
+            В меню также добавлен локальный **New Game** с ботами.
 
             Игровые данные в APK не входят. APK подписаны ключом этого репозитория:
             если раньше стояли официальные сборки, их нужно удалить перед установкой.
@@ -250,5 +351,6 @@ jobs:
             Собрано из:
             * cs16-client `${{ env.CS16_COMMIT }}`
             * xash3d-fwgs `${{ env.XASH_COMMIT }}`
+            * CSVR `${{ env.CSVR_COMMIT }}`
 
             arm64-v8a, minSdk 21, targetSdk 35/36, 16 КБ страницы памяти.

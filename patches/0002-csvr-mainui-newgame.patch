@@ -1,0 +1,13 @@
+diff --git a/menus/Main.cpp b/menus/Main.cpp
+index 221f220..6e3bde0 100644
+--- a/menus/Main.cpp
++++ b/menus/Main.cpp
+@@ -242,7 +242,7 @@ void CMenuMain::_Init( void )
+ 	minimizeBtn.eFocusAnimation = QM_HIGHLIGHTIFFOCUS;
+ 	minimizeBtn.onReleased.SetCommand( FALSE, "minimize\n" );
+ 
+-	if ( gMenu.m_gameinfo.gamemode == GAME_MULTIPLAYER_ONLY || gMenu.m_gameinfo.startmap[0] == 0 )
++	if ( gMenu.m_gameinfo.startmap[0] == 0 )
+ 		newGame.SetGrayed( true );
+ 
+ 	if ( gMenu.m_gameinfo.gamemode == GAME_SINGLEPLAYER_ONLY )

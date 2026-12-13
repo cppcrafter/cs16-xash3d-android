@@ -1,0 +1,13 @@
+diff --git a/engine/client/input/in_gyro.c b/engine/client/input/in_gyro.c
+index 553e78e..dcf97e3 100644
+--- a/engine/client/input/in_gyro.c
++++ b/engine/client/input/in_gyro.c
+@@ -17,7 +17,7 @@ GNU General Public License for more details.
+ #include "input.h"
+ #include "client.h"
+ 
+-static CVAR_DEFINE_AUTO( gyro_enable, "0", FCVAR_ARCHIVE | FCVAR_FILTERABLE, "enables aiming with built-in device gyroscope" );
++static CVAR_DEFINE_AUTO( gyro_enable, "1", FCVAR_ARCHIVE | FCVAR_FILTERABLE, "enables aiming with built-in device gyroscope" );
+ static CVAR_DEFINE_AUTO( gyro_available, "0", FCVAR_READ_ONLY, "tells whether system gyroscope hardware is available or not" );
+ static CVAR_DEFINE_AUTO( gyro_pitch, "1.0", FCVAR_ARCHIVE | FCVAR_FILTERABLE, "built-in gyroscope sensitivity for looking up and down" );
+ static CVAR_DEFINE_AUTO( gyro_yaw, "1.0", FCVAR_ARCHIVE | FCVAR_FILTERABLE, "built-in gyroscope sensitivity for turning left and right" );

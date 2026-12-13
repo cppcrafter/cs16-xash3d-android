@@ -1,0 +1,15 @@
+diff --git a/menus/Main.cpp b/menus/Main.cpp
+index 843aa9f..74cb5b3 100644
+--- a/menus/Main.cpp
++++ b/menus/Main.cpp
+@@ -251,7 +251,9 @@ void CMenuMain::_Init( void )
+ 
+ 	// singleplayer-related buttons are not added to the menu at all
+ 	// when they can't be used, so they don't take any space
+-	bShowNewGame = !mpOnly && hasStartMap;
++	// Counter-Strike is marked multiplayer-only in liblist.gam, but the Android
++	// client ships a listen server and bots, so keep local play available.
++	bShowNewGame = hasStartMap || mpOnly;
+ 
+ 	// Counter-Strike may define a training map despite being marked as GAME_MULTIPLAYER_ONLY
+ 	bShowHazardCourse = bTrainMap;

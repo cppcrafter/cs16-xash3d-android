@@ -1,0 +1,12 @@
+diff --git a/3rdparty/cs16client-extras/touch.cfg b/3rdparty/cs16client-extras/touch.cfg
+index 54af0ba..a4342eb 100644
+--- a/3rdparty/cs16client-extras/touch.cfg
++++ b/3rdparty/cs16client-extras/touch.cfg
+@@ -79,3 +79,7 @@ touch_addbutton "duck_sw" "touch/gfx/duck" "crouchtoggle" 0.800000 0.711111 0.90
+ touch_addbutton "show_numbers" "touch_default/show_weapons" "exec touch_default/numbers.cfg" 0.460000 0.711111 0.540000 0.853333 255 255 255 150 1 1
+ touch_addbutton "cmd" "touch/gfx/cmdmenu" "exec touch/cmd/cmd" 0.360000 0.142222 0.420000 0.248889 255 255 255 150 0 1
+ touch_addbutton "bots" "touch/gfx/botmenu" "exec touch/bots/bots" 0.280000 0.142222 0.340000 0.248889 255 255 255 150 0 1
++
++// Gyroscope aiming toggle (Xash3D FWGS engine >= Dec 2026)
++alias gyro_toggle "toggle gyro_enable; echo Gyro toggled"
++touch_addbutton "gyro" "touch/gfx/gyro" "gyro_toggle" 0.800000 0.000000 0.870000 0.106667 255 255 255 150 1 1

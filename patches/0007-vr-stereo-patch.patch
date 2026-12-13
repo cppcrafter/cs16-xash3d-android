@@ -73,3 +73,17 @@ index 0f6bb95..eb6b739 100644
  	// draw debug triangles on a server
  	SV_DrawDebugTriangles ();
  	ref.dllFuncs.GL_BackendEndFrame ();
+diff --git a/engine/client/client.h b/engine/client/client.h
+index ad21505..fc31dd6 100644
+--- a/engine/client/client.h
++++ b/engine/client/client.h
+@@ -755,6 +755,9 @@ extern convar_t	m_ignore;
+ extern convar_t	r_showtree;
+ extern convar_t	ui_renderworld;
+ extern convar_t cl_fixmodelinterpolationartifacts;
++extern convar_t vr_stereo;
++extern convar_t vr_ipd;
++extern convar_t vr_eye_offset;
+ 
+ //=============================================================================
+ 

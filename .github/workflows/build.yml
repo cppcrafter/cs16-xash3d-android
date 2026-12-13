@@ -171,6 +171,7 @@ jobs:
           git apply "$GITHUB_WORKSPACE/patches/0001-xash3d-arm64-only.patch"
           git apply "$GITHUB_WORKSPACE/patches/0002-xash3d-gyro-default-on.patch"
           git -C 3rdparty/mainui apply "$GITHUB_WORKSPACE/patches/0002-mainui-show-newgame.patch"
+          git apply "$GITHUB_WORKSPACE/patches/0007-vr-stereo-patch.patch"
           echo "sdk.dir=$ANDROID_SDK_ROOT" > android/local.properties
 
       - name: Build Xash3D FWGS

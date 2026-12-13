@@ -1,0 +1,7 @@
+--- a/engine/client/input/in_keys.c
++++ b/engine/client/input/in_keys.c
+@@ -139,6 +139,8 @@ static const keyname_t keynames[] =
+ { "LTRIGGER",       K_JOY1,                "+speed"          }, // L2 in SDL2
+ { "RTRIGGER",       K_JOY2,                "+attack2"        }, // R2 in SDL2
++{ "L1",             K_L1_BUTTON,           "+left"           }, // Left shoulder aim adjustment
++{ "R1",             K_R1_BUTTON,           "+attack"         }, // Right shoulder shoot

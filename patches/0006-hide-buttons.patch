@@ -1,0 +1,37 @@
+--- a/3rdparty/mainui/menus/Touch.cpp
++++ b/3rdparty/mainui/menus/Touch.cpp
+@@ -70,6 +70,11 @@ class CMenuTouch : public CMenuFramework
+ {
+ 
++	menu_touch->AddButton( L( "Toggle buttons" ), L( "Show/hide all touch buttons" ), PC_GYRO,
++		UI_ToggleTouch_Menu, QMF_NOTIFY, 't' );
++
+ 	menu_touch->AddButton( L( "Touch options" ), L( "Touch sensitivity and profile options" ), PC_TOUCH_OPTIONS,
+ 		UI_TouchOptions_Menu, QMF_NOTIFY, 'o' );
+ 
+@@ -88,7 +93,6 @@ void UI_Touch_Menu( void )
+-
+-	menu_touch->AddButton( L( "Done" ),  L( "Go back to the previous menu" ), PC_DONE, VoidCb( &CMenuFramework::Hide ), QMF_NOTIFY );
++	menu_touch->AddButton( L( "Done" ),  L( "Go back to the previous menu" ), PC_DONE, VoidCb( &CMenuFramework::Hide ), QMF_NOTIFY );
+ }
+ 
+@@ -102,6 +107,16 @@ void UI_Touch_Menu( void )
+ {
+ 	if( !menu_touch->WasInit() )
++	{
++		// Check if touch buttons should be hidden (cvars or state)
++		// This is a simplified toggle - full implementation would use a cvar
++		static bool buttons_shown = true;
++		buttons_shown = !buttons_shown;
++		if( !buttons_shown )
++		{
++			// Remove all touch buttons - simplified approach
++			menu_touch->RemoveAllItems();
++		}
+ 	}
+ 
+ 	menu_touch->banner.SetPicture( ART_BANNER );
+ 	menu_touch->AddItem( menu_touch->banner );
+ 
+ PATCHEOF
+echo "Hide buttons patch created"

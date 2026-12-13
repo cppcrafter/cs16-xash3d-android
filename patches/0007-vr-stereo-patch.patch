@@ -1,5 +1,5 @@
 diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
-index 86a19cf..010c8c8 100644
+index 86a19cf..e7d6206 100644
 --- a/engine/client/cl_main.c
 +++ b/engine/client/cl_main.c
 @@ -44,6 +44,11 @@ CVAR_DEFINE_AUTO( cl_logomaxdim, "96", FCVAR_ARCHIVE, "maximum decal dimension"
@@ -7,31 +7,33 @@ index 86a19cf..010c8c8 100644
  static CVAR_DEFINE_AUTO( cl_require_challenge_echo, "-1", FCVAR_ARCHIVE, "reject connect packets that don't echo challenge, protects against spoofed servers but breaks connection to old servers (-1 = engine default)" );
  
 +// VR stereo mode
-+static CVAR_DEFINE_AUTO( vr_stereo, "0", FCVAR_ARCHIVE, "enable stereo rendering (split screen for left/right eye)" );
-+static CVAR_DEFINE_AUTO( vr_ipd, "0.06", FCVAR_ARCHIVE, "interpupillary distance in units (default 63mm ~ 0.06)" );
-+static CVAR_DEFINE_AUTO( vr_eye_offset, "0.0", FCVAR_ARCHIVE, "additional eye offset for tuning" );
++CVAR_DEFINE_AUTO( vr_stereo, "0", FCVAR_ARCHIVE, "enable stereo rendering (split screen for left/right eye)" );
++CVAR_DEFINE_AUTO( vr_ipd, "0.06", FCVAR_ARCHIVE, "interpupillary distance in units (default 63mm ~ 0.06)" );
++CVAR_DEFINE_AUTO( vr_eye_offset, "0.0", FCVAR_ARCHIVE, "additional eye offset for tuning" );
 +
  CVAR_DEFINE( cl_draw_particles, "r_drawparticles", "1", FCVAR_CHEAT, "render particles" );
  CVAR_DEFINE( cl_draw_tracers, "r_drawtracers", "1", FCVAR_CHEAT, "render tracers" );
  CVAR_DEFINE( cl_draw_beams, "r_drawbeams", "1", FCVAR_CHEAT, "render beams" );
 diff --git a/engine/client/cl_view.c b/engine/client/cl_view.c
-index 0f6bb95..7c2f962 100644
+index 0f6bb95..eb6b739 100644
 --- a/engine/client/cl_view.c
 +++ b/engine/client/cl_view.c
-@@ -428,6 +428,52 @@ void V_RenderView( void )
+@@ -428,6 +428,54 @@ void V_RenderView( void )
  
  	} while( rp.nextView );
  
 +	// Render stereo eye if enabled
-+	if( vr_stereo.value && viewnum == 1 )
++	if( vr_stereo.value && viewnum > 0 )
 +	{
 +		float ipd = vr_ipd.value + vr_eye_offset.value;
 +		float half_ipd = ipd / 2.0;
-+		
++		int screen_width = rvp.viewport[2]; // from last viewpass
++		int screen_height = rvp.viewport[3];
++
 +		// Render right eye (offset to the right)
 +		ref_params_t rp_right = rp;
 +		ref_viewpass_t rvp_right;
-+		
++
 +		// Offset view origin to the right by half IPD
 +		V_GetRefParams( &rp_right, &rvp_right );
 +		rvp_right.vieworigin[0] += half_ipd; // X axis is horizontal
@@ -40,18 +42,18 @@ index 0f6bb95..7c2f962 100644
 +		rvp_right.viewangles[ROLL] = rvp.viewangles[ROLL];
 +		rvp_right.fov_x = rvp.fov_x;
 +		rvp_right.fov_y = rvp.fov_y;
-+		rvp_right.viewport[0] = (vid.width / 2) + 1; // Start from middle-right
++		rvp_right.viewport[0] = screen_width / 2; // Start from middle-right
 +		rvp_right.viewport[1] = rvp.viewport[1];
-+		rvp_right.viewport[2] = vid.width / 2 - 2;
-+		rvp_right.viewport[3] = vid.height;
-+		
++		rvp_right.viewport[2] = screen_width / 2 - 1;
++		rvp_right.viewport[3] = screen_height;
++
 +		GL_RenderFrame( &rvp_right );
 +		S_UpdateFrame( &rvp_right );
-+		
++
 +		// Render left eye (offset to the left)
 +		ref_params_t rp_left = rp;
 +		ref_viewpass_t rvp_left;
-+		
++
 +		V_GetRefParams( &rp_left, &rvp_left );
 +		rvp_left.vieworigin[0] -= half_ipd; // Offset to the left
 +		rvp_left.viewangles[PITCH] = rvp.viewangles[PITCH];
@@ -61,9 +63,9 @@ index 0f6bb95..7c2f962 100644
 +		rvp_left.fov_y = rvp.fov_y;
 +		rvp_left.viewport[0] = 1; // Start from left
 +		rvp_left.viewport[1] = rvp.viewport[1];
-+		rvp_left.viewport[2] = vid.width / 2 - 2;
-+		rvp_left.viewport[3] = vid.height;
-+		
++		rvp_left.viewport[2] = screen_width / 2 - 1;
++		rvp_left.viewport[3] = screen_height;
++
 +		GL_RenderFrame( &rvp_left );
 +		S_UpdateFrame( &rvp_left );
 +	}

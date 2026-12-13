@@ -1,0 +1,5 @@
+dist/
+.work/
+*.jks
+*.keystore
+local.properties

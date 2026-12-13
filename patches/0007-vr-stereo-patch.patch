@@ -1,31 +1,29 @@
 diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
-index 86a19cf..2566643 100644
+index 86a19cf..da58ce3 100644
 --- a/engine/client/cl_main.c
 +++ b/engine/client/cl_main.c
-@@ -44,6 +44,11 @@ CVAR_DEFINE_AUTO( cl_logomaxdim, "96", FCVAR_ARCHIVE, "maximum decal dimension"
+@@ -44,6 +44,10 @@ CVAR_DEFINE_AUTO( cl_logomaxdim, "96", FCVAR_ARCHIVE, "maximum decal dimension"
  static CVAR_DEFINE_AUTO( cl_test_bandwidth, "1", FCVAR_ARCHIVE, "test network bandwith before connection" );
  static CVAR_DEFINE_AUTO( cl_require_challenge_echo, "-1", FCVAR_ARCHIVE, "reject connect packets that don't echo challenge, protects against spoofed servers but breaks connection to old servers (-1 = engine default)" );
  
 +// VR stereo mode
 +CVAR_DEFINE_AUTO( vr_stereo, "0", FCVAR_ARCHIVE, "enable stereo rendering (split screen for left/right eye)" );
-+CVAR_DEFINE_AUTO( vr_ipd, "0.06", FCVAR_ARCHIVE, "interpupillary distance in units (default 63mm ~ 0.06)" );
-+CVAR_DEFINE_AUTO( vr_eye_offset, "0.0", FCVAR_ARCHIVE, "additional eye offset for tuning" );
++CVAR_DEFINE_AUTO( vr_ipd, "62", FCVAR_ARCHIVE, "interpupillary distance in mm (range 1-70, default 62)" );
 +
  CVAR_DEFINE( cl_draw_particles, "r_drawparticles", "1", FCVAR_CHEAT, "render particles" );
  CVAR_DEFINE( cl_draw_tracers, "r_drawtracers", "1", FCVAR_CHEAT, "render tracers" );
  CVAR_DEFINE( cl_draw_beams, "r_drawbeams", "1", FCVAR_CHEAT, "render beams" );
-@@ -3831,6 +3836,9 @@ static void CL_InitLocal( void )
+@@ -3831,6 +3835,8 @@ static void CL_InitLocal( void )
  	Cvar_RegisterVariable( &cl_logomaxdim );
  	Cvar_RegisterVariable( &cl_test_bandwidth );
  	Cvar_RegisterVariable( &cl_require_challenge_echo );
 +	Cvar_RegisterVariable( &vr_stereo );
 +	Cvar_RegisterVariable( &vr_ipd );
-+	Cvar_RegisterVariable( &vr_eye_offset );
  
  	Voice_RegisterCvars();
  	VGui_RegisterCvars();
 diff --git a/engine/client/cl_view.c b/engine/client/cl_view.c
-index 0f6bb95..eb6b739 100644
+index 0f6bb95..259ca17 100644
 --- a/engine/client/cl_view.c
 +++ b/engine/client/cl_view.c
 @@ -428,6 +428,54 @@ void V_RenderView( void )
@@ -35,7 +33,7 @@ index 0f6bb95..eb6b739 100644
 +	// Render stereo eye if enabled
 +	if( vr_stereo.value && viewnum > 0 )
 +	{
-+		float ipd = vr_ipd.value + vr_eye_offset.value;
++		float ipd = vr_ipd.value;
 +		float half_ipd = ipd / 2.0;
 +		int screen_width = rvp.viewport[2]; // from last viewpass
 +		int screen_height = rvp.viewport[3];
@@ -84,16 +82,15 @@ index 0f6bb95..eb6b739 100644
  	SV_DrawDebugTriangles ();
  	ref.dllFuncs.GL_BackendEndFrame ();
 diff --git a/engine/client/client.h b/engine/client/client.h
-index ad21505..fc31dd6 100644
+index ad21505..df4acdb 100644
 --- a/engine/client/client.h
 +++ b/engine/client/client.h
-@@ -755,6 +755,9 @@ extern convar_t	m_ignore;
+@@ -755,6 +755,8 @@ extern convar_t	m_ignore;
  extern convar_t	r_showtree;
  extern convar_t	ui_renderworld;
  extern convar_t cl_fixmodelinterpolationartifacts;
 +extern convar_t vr_stereo;
 +extern convar_t vr_ipd;
-+extern convar_t vr_eye_offset;
  
  //=============================================================================
  

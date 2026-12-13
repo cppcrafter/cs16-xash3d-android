@@ -1,0 +1,13 @@
+diff --git a/android/app/build.gradle.kts b/android/app/build.gradle.kts
+index 17aa8ce..90a637d 100644
+--- a/android/app/build.gradle.kts
++++ b/android/app/build.gradle.kts
+@@ -17,7 +17,7 @@ android {
+         externalNativeBuild {
+             cmake {
+                 abiFilters("arm64-v8a")
+-                arguments("-DANDROID_USE_LEGACY_TOOLCHAIN_FILE=OFF")
++                arguments("-DANDROID_USE_LEGACY_TOOLCHAIN_FILE=OFF", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
+             }
+         }
+     }

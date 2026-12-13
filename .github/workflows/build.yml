@@ -24,6 +24,12 @@ env:
   NANOGL_COMMIT: cf7ccf7173a7b616d29096380c2df2b0f1a0db3c
   GL4ES_REPO: https://github.com/ptitSeb/gl4es.git
   GL4ES_COMMIT: a025615bc79ac43ec911dced8fe5b8eb45a0b72d
+  # Dependencies normally cloned by scripts/configure-ninja.py. Pre-cloned here
+  # at known-good commits, with submodules, so the build is reproducible.
+  SDL_REPO: https://github.com/libsdl-org/SDL.git
+  SDL_COMMIT: 98d1f3a45aae568ccd6ed5fec179330f47d4d356
+  HLSDK_REPO: https://github.com/FWGS/hlsdk-portable.git
+  HLSDK_COMMIT: 7ec223cfd29e0c20d8e52927dcc3d0c27d9ca7ac
   BUILD_TOOLS: "36.0.0"
 
 jobs:
@@ -152,12 +158,21 @@ jobs:
           git -C 3rdparty/nanogl checkout "$NANOGL_COMMIT"
           git clone "$GL4ES_REPO" 3rdparty/gl4es/gl4es
           git -C 3rdparty/gl4es/gl4es checkout "$GL4ES_COMMIT"
+          git clone "$SDL_REPO" 3rdparty/SDL
+          git -C 3rdparty/SDL checkout "$SDL_COMMIT"
+          git clone "$HLSDK_REPO" 3rdparty/hlsdk-portable
+          git -C 3rdparty/hlsdk-portable checkout "$HLSDK_COMMIT"
+          git -C 3rdparty/hlsdk-portable submodule update --init --recursive
           git apply "$GITHUB_WORKSPACE/patches/0001-xash3d-arm64-only.patch"
           echo "sdk.dir=$ANDROID_SDK_ROOT" > android/local.properties
 
       - name: Build Xash3D FWGS
         working-directory: src/android
-        run: ./gradlew --no-daemon -Dorg.gradle.jvmargs=-Xmx4g assembleRelease
+        run: |
+          # GitHub runners preset ANDROID_NDK_HOME to a preinstalled NDK that is
+          # picked up by waf instead of the NDK requested by Gradle.
+          export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/29.0.14206865"
+          ./gradlew --no-daemon -Dorg.gradle.jvmargs=-Xmx4g assembleRelease
 
       - name: Dump native configure logs
         if: failure()

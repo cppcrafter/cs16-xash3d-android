@@ -23,65 +23,129 @@ index 86a19cf..da58ce3 100644
  	Voice_RegisterCvars();
  	VGui_RegisterCvars();
 diff --git a/engine/client/cl_view.c b/engine/client/cl_view.c
-index 0f6bb95..5a08104 100644
+index 0f6bb95..13f3fad 100644
 --- a/engine/client/cl_view.c
 +++ b/engine/client/cl_view.c
-@@ -428,6 +428,55 @@ void V_RenderView( void )
+@@ -380,6 +380,49 @@ static void V_ApplyRefUnderwater( ref_viewpass_t *rvp )
+ 
+ }
+ 
++/*
++==================
++V_RenderStereoSplit
++
++Renders the world twice, once per eye, into the left and right halves of
++the viewport. Both eyes keep the vertical FOV of the full view and get the
++horizontal FOV matching their half-width viewport, so the two eyes have
++identical aspect and differ only by the IPD translation along the camera
++right vector.
++==================
++*/
++static void V_RenderStereoSplit( const ref_viewpass_t *src )
++{
++	int sw = src->viewport[2];
++	int sh = src->viewport[3];
++	int half_w = sw / 2;
++	float aspect = (float)half_w / (float)sh;
++	float fov_x = RAD2DEG( 2.0f * atan( tan( DEG2RAD( src->fov_y ) * 0.5f ) * aspect ));
++	// vr_ipd is in millimetres; the engine is in Quake units (1 unit = 1 inch)
++	float half_ipd = ( vr_ipd.value / 25.4f ) * 0.5f;
++	vec3_t right;
++
++	AngleVectors( src->viewangles, NULL, right, NULL );
++
++	for( int eye = 0; eye < 2; eye++ )
++	{
++		ref_viewpass_t eye_view = *src;
++
++		// left eye is offset along -right, right eye along +right
++		VectorMA( src->vieworigin, eye ? half_ipd : -half_ipd, right, eye_view.vieworigin );
++
++		eye_view.fov_x = fov_x;
++		eye_view.fov_y = src->fov_y;
++		eye_view.viewport[0] = eye ? half_w : 0;
++		eye_view.viewport[1] = src->viewport[1];
++		eye_view.viewport[2] = half_w;
++		eye_view.viewport[3] = sh;
++
++		GL_RenderFrame( &eye_view );
++		S_UpdateFrame( &eye_view );
++	}
++}
++
+ /*
+ ==================
+ V_RenderView
+@@ -422,8 +465,13 @@ void V_RenderView( void )
+ 			ref.dllFuncs.R_ClearScreen();
+ 		}
+ 
+-		GL_RenderFrame( &rvp );
+-		S_UpdateFrame( &rvp );
++		if( vr_stereo.value && viewnum == 0 && !FBitSet( rvp.flags, RF_ONLY_CLIENTDRAW ))
++			V_RenderStereoSplit( &rvp );
++		else
++		{
++			GL_RenderFrame( &rvp );
++			S_UpdateFrame( &rvp );
++		}
+ 		viewnum++;
  
  	} while( rp.nextView );
+@@ -524,6 +572,41 @@ static void R_ShowTree( void )
+ 	Con_NPrintf( 0, "max recursion %d\n", world.max_recursion );
+ }
  
-+	// Render stereo eye if enabled
-+	if( vr_stereo.value && viewnum > 0 )
++/*
++==================
++V_DrawHUDPerEye
++
++Draws the HUD separately into each eye half, so both eyes see a complete
++HUD instead of one screen-wide HUD cut in half.
++==================
++*/
++static void V_DrawHUDPerEye( int state )
++{
++	int full_w = refState.width;
++	int full_scr_w = clgame.scrInfo.iWidth;
++	int half_w = full_w / 2;
++
++	for( int eye = 0; eye < 2; eye++ )
 +	{
-+		float ipd = vr_ipd.value; // mm
-+		float half_ipd = ipd / 2.0f;
-+		int screen_width = rvp.viewport[2]; // from last viewpass
-+		int screen_height = rvp.viewport[3];
-+		int half_w = screen_width / 2;
++		ref.dllFuncs.R_SetDisplayTransform( ref.rotation, eye ? half_w : 0, 0, 1.0f, 1.0f );
++		refState.width = half_w;
++		clgame.scrInfo.iWidth = half_w;
 +
-+		// Render right eye (offset to the right)
-+		ref_params_t rp_right = rp;
-+		ref_viewpass_t rvp_right;
++		// rebuild the 2D projection for the half-width viewport
++		ref.dllFuncs.R_Set2DMode( false );
++		ref.dllFuncs.R_Set2DMode( true );
 +
-+		// Offset view origin to the right by half IPD
-+		V_GetRefParams( &rp_right, &rvp_right );
-+		rvp_right.vieworigin[0] += half_ipd; // X axis is horizontal
-+		rvp_right.viewangles[PITCH] = rvp.viewangles[PITCH];
-+		rvp_right.viewangles[YAW] = rvp.viewangles[YAW];
-+		rvp_right.viewangles[ROLL] = rvp.viewangles[ROLL];
-+		rvp_right.fov_x = rvp.fov_x;
-+		rvp_right.fov_y = rvp.fov_y;
-+		rvp_right.viewport[0] = half_w; // Start from middle-right
-+		rvp_right.viewport[1] = rvp.viewport[1];
-+		rvp_right.viewport[2] = screen_width - half_w;
-+		rvp_right.viewport[3] = screen_height;
-+
-+		GL_RenderFrame( &rvp_right );
-+		S_UpdateFrame( &rvp_right );
-+
-+		// Render left eye (offset to the left)
-+		ref_params_t rp_left = rp;
-+		ref_viewpass_t rvp_left;
-+
-+		V_GetRefParams( &rp_left, &rvp_left );
-+		rvp_left.vieworigin[0] -= half_ipd; // Offset to the left
-+		rvp_left.viewangles[PITCH] = rvp.viewangles[PITCH];
-+		rvp_left.viewangles[YAW] = rvp.viewangles[YAW];
-+		rvp_left.viewangles[ROLL] = rvp.viewangles[ROLL];
-+		rvp_left.fov_x = rvp.fov_x;
-+		rvp_left.fov_y = rvp.fov_y;
-+		rvp_left.viewport[0] = 0; // Start from left
-+		rvp_left.viewport[1] = rvp.viewport[1];
-+		rvp_left.viewport[2] = half_w;
-+		rvp_left.viewport[3] = screen_height;
-+
-+		GL_RenderFrame( &rvp_left );
-+		S_UpdateFrame( &rvp_left );
++		CL_DrawHUD( state );
 +	}
 +
- 	// draw debug triangles on a server
- 	SV_DrawDebugTriangles ();
- 	ref.dllFuncs.GL_BackendEndFrame ();
++	// restore full-screen 2D state for the remaining overlays
++	ref.dllFuncs.R_SetDisplayTransform( ref.rotation, 0, 0, 1.0f, 1.0f );
++	refState.width = full_w;
++	clgame.scrInfo.iWidth = full_scr_w;
++	ref.dllFuncs.R_Set2DMode( false );
++	ref.dllFuncs.R_Set2DMode( true );
++}
++
+ /*
+ ==================
+ V_PostRender
+@@ -540,7 +623,10 @@ void V_PostRender( void )
+ 	if( cls.state == ca_active && cls.signon == SIGNONS && cls.scrshot_action != scrshot_mapshot )
+ 	{
+ 		SCR_TileClear();
+-		CL_DrawHUD( CL_ACTIVE );
++		if( vr_stereo.value )
++			V_DrawHUDPerEye( CL_ACTIVE );
++		else
++			CL_DrawHUD( CL_ACTIVE );
+ 		VGui_Paint();
+ 	}
+ 
 diff --git a/engine/client/client.h b/engine/client/client.h
 index ad21505..df4acdb 100644
 --- a/engine/client/client.h

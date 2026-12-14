@@ -11,7 +11,7 @@ index 3537ce2..904d14b 100644
  
  #endif//REF_PARAMS_H
 diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
-index 86a19cf..f3e8209 100644
+index 86a19cf..cb41208 100644
 --- a/engine/client/cl_main.c
 +++ b/engine/client/cl_main.c
 @@ -44,6 +44,12 @@ CVAR_DEFINE_AUTO( cl_logomaxdim, "96", FCVAR_ARCHIVE, "maximum decal dimension"
@@ -21,7 +21,7 @@ index 86a19cf..f3e8209 100644
 +// VR stereo mode
 +CVAR_DEFINE_AUTO( vr_stereo, "0", FCVAR_ARCHIVE, "enable stereo rendering (split screen for left/right eye)" );
 +CVAR_DEFINE_AUTO( vr_ipd, "62", FCVAR_ARCHIVE, "interpupillary distance in mm (range 1-70, default 62)" );
-+CVAR_DEFINE_AUTO( vr_convergence, "64", FCVAR_ARCHIVE, "stereo convergence distance in world units (off-axis frustum shift)" );
++CVAR_DEFINE_AUTO( vr_stereo_convergence, "32", FCVAR_ARCHIVE, "stereo convergence distance in world units (lower = stronger off-axis shift)" );
 +CVAR_DEFINE_AUTO( vr_fov_scale, "1.0", FCVAR_ARCHIVE, "per-eye FOV multiplier for stereo mode" );
 +
  CVAR_DEFINE( cl_draw_particles, "r_drawparticles", "1", FCVAR_CHEAT, "render particles" );
@@ -33,13 +33,13 @@ index 86a19cf..f3e8209 100644
  	Cvar_RegisterVariable( &cl_require_challenge_echo );
 +	Cvar_RegisterVariable( &vr_stereo );
 +	Cvar_RegisterVariable( &vr_ipd );
-+	Cvar_RegisterVariable( &vr_convergence );
++	Cvar_RegisterVariable( &vr_stereo_convergence );
 +	Cvar_RegisterVariable( &vr_fov_scale );
  
  	Voice_RegisterCvars();
  	VGui_RegisterCvars();
 diff --git a/engine/client/cl_view.c b/engine/client/cl_view.c
-index 0f6bb95..32b4ea9 100644
+index 0f6bb95..1fe5513 100644
 --- a/engine/client/cl_view.c
 +++ b/engine/client/cl_view.c
 @@ -380,6 +380,54 @@ static void V_ApplyRefUnderwater( ref_viewpass_t *rvp )
@@ -68,7 +68,7 @@ index 0f6bb95..32b4ea9 100644
 +	// vr_ipd is in millimetres; the engine is in Quake units (1 unit = 1 inch)
 +	float half_ipd = ( vr_ipd.value / 25.4f ) * 0.5f;
 +	// off-axis frustum shift as a fraction of the half-frustum width
-+	float shift = half_ipd / Q_max( 1.0f, vr_convergence.value * tan( DEG2RAD( fov_x ) * 0.5f ));
++	float shift = half_ipd / Q_max( 1.0f, vr_stereo_convergence.value * tan( DEG2RAD( fov_x ) * 0.5f ));
 +	vec3_t right;
 +
 +	AngleVectors( src->viewangles, NULL, right, NULL );
@@ -82,8 +82,8 @@ index 0f6bb95..32b4ea9 100644
 +
 +		eye_view.fov_x = fov_x;
 +		eye_view.fov_y = fov_y;
-+		// left eye frustum shifts right, right eye shifts left (off-axis)
-+		eye_view.frustum_shift = eye ? -shift : shift;
++		// left eye sees more to the left, right eye more to the right (off-axis)
++		eye_view.frustum_shift = eye ? shift : -shift;
 +		eye_view.viewport[0] = eye ? half_w : 0;
 +		eye_view.viewport[1] = src->viewport[1];
 +		eye_view.viewport[2] = half_w;
@@ -168,7 +168,7 @@ index 0f6bb95..32b4ea9 100644
  	}
  
 diff --git a/engine/client/client.h b/engine/client/client.h
-index ad21505..56a0f82 100644
+index ad21505..1789aaa 100644
 --- a/engine/client/client.h
 +++ b/engine/client/client.h
 @@ -755,6 +755,10 @@ extern convar_t	m_ignore;
@@ -177,7 +177,7 @@ index ad21505..56a0f82 100644
  extern convar_t cl_fixmodelinterpolationartifacts;
 +extern convar_t vr_stereo;
 +extern convar_t vr_ipd;
-+extern convar_t vr_convergence;
++extern convar_t vr_stereo_convergence;
 +extern convar_t vr_fov_scale;
  
  //=============================================================================
